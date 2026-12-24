@@ -6,14 +6,16 @@ import { useDispatch, useSelector } from "react-redux";
 import { toggleTheme } from "../redux/themeSlice.js";
 import { logout } from "../redux/authSlice.js";
 import { clearOrders } from "../redux/orderSlice.js";
+import api from "../utils/api.js";
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
-  const [user, setUser] = useState(null);
   const [scrolled, setScrolled] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const dispatch = useDispatch();
   const theme = useSelector((state) => state.theme.mode);
+  const user = useSelector((state) => state.auth.currentUser);
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -24,21 +26,6 @@ export default function Navbar() {
     const handleScroll = () => setScrolled(window.scrollY > 20);
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
-  useEffect(() => {
-    const savedUser = localStorage.getItem("user");
-    if (savedUser) {
-      const userData = JSON.parse(savedUser);
-      if (userData.type === "customer" || !userData.type) {
-        setUser(userData);
-      }
-    }
-
-    const savedTheme = localStorage.getItem("theme");
-    if (savedTheme) {
-      //setTheme(savedTheme);
-    }
   }, []);
 
   useEffect(() => {
@@ -57,13 +44,21 @@ export default function Navbar() {
     };
   }, [showUserMenu]);
 
-  const handleLogout = () => {
-    dispatch(logout());
-    dispatch(clearOrders());
-    localStorage.removeItem("user");
-    setUser(null);
-    setShowUserMenu(false);
-    navigate("/");
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await api.get("/users/logout");
+    } catch (error) {
+      console.error("Logout request failed:", error);
+    } finally {
+      dispatch(logout());
+      dispatch(clearOrders());
+      setShowUserMenu(false);
+      setOpen(false);
+      setLoggingOut(false);
+      navigate("/", { replace: true });
+    }
   };
 
   const getInitials = (name) => {
@@ -148,12 +143,14 @@ export default function Navbar() {
               <div className="flex items-center gap-3 pl-2" ref={userMenuRef}>
                 <div className="text-right hidden lg:block">
                   <p className="text-xs text-gray-500 dark:text-gray-400">Welcome back,</p>
-                  <p className="text-sm font-bold text-gray-800 dark:text-white leading-none">{user.name.split(" ")[0]}</p>
+                  <p className="text-sm font-bold text-gray-800 dark:text-white leading-none">{(user.name || "User").split(" ")[0]}</p>
                 </div>
 
                 <div className="relative">
                   <button
                     onClick={() => setShowUserMenu(!showUserMenu)}
+                    aria-label="Open account menu"
+                    aria-expanded={showUserMenu}
                     className="relative group cursor-pointer focus:outline-none"
                   >
                     {user.avatar ? (
@@ -170,31 +167,31 @@ export default function Navbar() {
                   </button>
 
                   {showUserMenu && (
-                    <div className="absolute right-0 mt-4 w-80 rounded-3xl z-50 animate-spring-enter
+                    <div className="absolute right-0 mt-3 w-80 max-h-[calc(100vh-5.5rem)] flex flex-col rounded-3xl z-50 animate-spring-enter overflow-hidden
                       bg-white dark:bg-slate-900 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.3)] ring-1 ring-black/5 dark:ring-white/10
                     ">
 
-                      <div className="relative p-6 bg-gradient-to-br from-green-600 to-emerald-500 text-white overflow-hidden rounded-t-3xl">
+                      <div className="relative shrink-0 p-4 sm:p-5 bg-gradient-to-br from-green-600 to-emerald-500 text-white overflow-hidden">
                         <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -translate-y-16 translate-x-16 pointer-events-none"></div>
                         <div className="absolute bottom-0 left-0 w-24 h-24 bg-black/10 rounded-full blur-xl translate-y-12 -translate-x-8 pointer-events-none"></div>
 
-                        <div className="flex items-center gap-4 relative z-10">
-                          <div className="w-12 h-12 rounded-2xl bg-white text-[#16A34A] flex items-center justify-center font-extrabold text-xl shadow-xl transform rotate-3">
+                        <div className="flex items-center gap-3 relative z-10">
+                          <div className="w-11 h-11 rounded-2xl bg-white text-[#16A34A] flex items-center justify-center font-extrabold text-lg shadow-xl shrink-0">
                             {getInitials(user.name)}
                           </div>
-                          <div>
-                            <p className="font-medium text-white/90 text-sm">Signed in as</p>
-                            <p className="font-bold text-white text-sm bg-white/20 px-2 py-0.5 rounded-full inline-block truncate max-w-[160px]">
-                              {user.email}
+                          <div className="min-w-0">
+                            <p className="font-medium text-white/90 text-xs">Signed in as</p>
+                            <p className="font-bold text-white text-xs bg-white/20 px-2 py-0.5 rounded-full inline-block truncate max-w-[190px]">
+                              {user.email || user.name}
                             </p>
                           </div>
                         </div>
                       </div>
 
-                      <div className="p-3 bg-white dark:bg-slate-900 rounded-b-3xl">
-                        <div className="space-y-1">
+                      <div className="flex-1 overflow-y-auto px-3 py-2 bg-white dark:bg-slate-900">
+                        <div className="space-y-0.5">
 
-                          <div className="px-3 py-2 text-[10px] font-bold text-gray-400 uppercase tracking-widest">My Account</div>
+                          <div className="px-3 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-widest">My Account</div>
 
                           {[
                             { to: "/profile", icon: HiOutlineUser, label: "Profile", sub: "Personal details" },
@@ -205,10 +202,10 @@ export default function Navbar() {
                               key={idx}
                               to={item.to}
                               onClick={() => setShowUserMenu(false)}
-                              className="flex items-center gap-4 px-3 py-2.5 rounded-xl hover:bg-green-50/80 dark:hover:bg-slate-800 transition-all duration-200 group relative overflow-hidden"
+                              className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-green-50/80 dark:hover:bg-slate-800 transition-all duration-200 group relative overflow-hidden"
                             >
-                              <div className="w-10 h-10 rounded-lg bg-gray-50 dark:bg-slate-800 flex items-center justify-center text-gray-500 dark:text-gray-400 group-hover:bg-white dark:group-hover:bg-slate-700 group-hover:text-[#16A34A] group-hover:shadow-md transition-all duration-300 group-hover:scale-110">
-                                <item.icon className="text-xl" />
+                              <div className="w-9 h-9 rounded-lg bg-gray-50 dark:bg-slate-800 flex items-center justify-center text-gray-500 dark:text-gray-400 group-hover:bg-white dark:group-hover:bg-slate-700 group-hover:text-[#16A34A] group-hover:shadow-md transition-all duration-300">
+                                <item.icon className="text-lg" />
                               </div>
                               <div>
                                 <span className="font-semibold text-gray-700 dark:text-gray-200 block text-sm group-hover:text-gray-900 dark:group-hover:text-white">{item.label}</span>
@@ -220,8 +217,8 @@ export default function Navbar() {
                             </Link>
                           ))}
 
-                          <div className="my-2 border-t border-gray-100"></div>
-                          <div className="px-3 py-2 text-[10px] font-bold text-gray-400 uppercase tracking-widest">Shop</div>
+                          <div className="my-1.5 border-t border-gray-100 dark:border-slate-800"></div>
+                          <div className="px-3 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-widest">Shop</div>
 
                           {[
                             { to: "/favourites", icon: HiOutlineHeart, label: "Favorites", sub: "Saved items" },
@@ -231,10 +228,10 @@ export default function Navbar() {
                               key={idx}
                               to={item.to}
                               onClick={() => setShowUserMenu(false)}
-                              className="flex items-center gap-4 px-3 py-2.5 rounded-xl hover:bg-green-50/80 dark:hover:bg-slate-800 transition-all duration-200 group relative overflow-hidden"
+                              className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-green-50/80 dark:hover:bg-slate-800 transition-all duration-200 group relative overflow-hidden"
                             >
-                              <div className="w-10 h-10 rounded-lg bg-gray-50 dark:bg-slate-800 flex items-center justify-center text-gray-500 dark:text-gray-400 group-hover:bg-white dark:group-hover:bg-slate-700 group-hover:text-[#16A34A] group-hover:shadow-md transition-all duration-300 group-hover:scale-110">
-                                <item.icon className="text-xl" />
+                              <div className="w-9 h-9 rounded-lg bg-gray-50 dark:bg-slate-800 flex items-center justify-center text-gray-500 dark:text-gray-400 group-hover:bg-white dark:group-hover:bg-slate-700 group-hover:text-[#16A34A] group-hover:shadow-md transition-all duration-300">
+                                <item.icon className="text-lg" />
                               </div>
                               <div>
                                 <span className="font-semibold text-gray-700 dark:text-gray-200 block text-sm group-hover:text-gray-900 dark:group-hover:text-white">{item.label}</span>
@@ -246,19 +243,26 @@ export default function Navbar() {
                             </Link>
                           ))}
 
-                          <div className="my-2 border-t border-gray-100"></div>
-
-                          <button onClick={handleLogout} className="w-full flex items-center gap-4 px-3 py-2.5 rounded-xl hover:bg-red-50 dark:hover:bg-red-900/20 transition-all duration-200 group text-left">
-                            <div className="w-10 h-10 rounded-lg bg-red-50 dark:bg-red-900/20 flex items-center justify-center text-red-500 group-hover:bg-red-500 group-hover:text-white group-hover:shadow-md transition-all duration-300 group-hover:scale-110">
-                              <HiOutlineLogout className="text-xl" />
-                            </div>
-                            <div>
-                              <span className="font-semibold text-red-600/80 block text-sm group-hover:text-red-700">Logout</span>
-                              <span className="text-[11px] text-red-400 group-hover:text-red-500/70">See you soon</span>
-                            </div>
-                          </button>
-
                         </div>
+                      </div>
+
+                      <div className="shrink-0 p-3 border-t border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900">
+                        <button
+                          type="button"
+                          onClick={handleLogout}
+                          disabled={loggingOut}
+                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-red-50/60 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/40 transition-all duration-200 group text-left cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                        >
+                          <div className="w-9 h-9 rounded-lg bg-red-100 dark:bg-red-900/40 flex items-center justify-center text-red-600 dark:text-red-400 group-hover:bg-red-500 group-hover:text-white group-hover:shadow-md transition-all duration-300">
+                            <HiOutlineLogout className="text-lg" />
+                          </div>
+                          <div>
+                            <span className="font-semibold text-red-600 dark:text-red-400 block text-sm group-hover:text-red-700 dark:group-hover:text-red-300">
+                              {loggingOut ? "Logging out..." : "Logout"}
+                            </span>
+                            <span className="text-[11px] text-red-500/80 dark:text-red-400/80">Sign out of your account</span>
+                          </div>
+                        </button>
                       </div>
                     </div>
                   )}
@@ -336,24 +340,33 @@ export default function Navbar() {
         </div>
 
         {user ? (
-          <div className="bg-gray-50 dark:bg-slate-800 p-3 rounded-xl flex items-center justify-between">
-            <div className="flex items-center gap-3">
+          <div className="bg-gray-50 dark:bg-slate-800 p-3 rounded-xl flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               {user.avatar ? (
                 <img
                   src={user.avatar}
                   alt="User"
-                  className="w-10 h-10 rounded-full object-cover"
+                  className="w-10 h-10 rounded-full object-cover shrink-0"
                 />
               ) : (
-                <div className="w-10 h-10 rounded-full bg-green-600 text-white flex items-center justify-center font-bold">
+                <div className="w-10 h-10 rounded-full bg-green-600 text-white flex items-center justify-center font-bold shrink-0">
                   {getInitials(user.name)}
                 </div>
               )}
-              <div>
-                <p className="text-sm font-bold text-gray-900 dark:text-white">{user.name}</p>
-                <button onClick={handleLogout} className="text-xs text-red-500 font-medium">Log out</button>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{user.name}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{user.email}</p>
               </div>
             </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50 text-xs font-semibold transition-colors disabled:opacity-60"
+            >
+              <HiOutlineLogout className="text-base" />
+              {loggingOut ? "..." : "Logout"}
+            </button>
           </div>
         ) : (
           <Link to="/login" onClick={() => setOpen(false)}>

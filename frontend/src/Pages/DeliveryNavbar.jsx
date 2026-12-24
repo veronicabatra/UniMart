@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { Switch } from "@headlessui/react";
 import { HiOutlineLogout, HiOutlineTruck } from "react-icons/hi";
 import { logout } from "../redux/authSlice";
+import { clearOrders } from "../redux/orderSlice";
 import { useSocket } from "../context/SocketContext";
 import api from "../utils/api";
 
@@ -11,6 +12,22 @@ export default function DeliveryNavbar({ isOnline, onToggleAvailability, activeO
     const navigate = useNavigate();
     const dispatch = useDispatch();
     const socket = useSocket();
+    const [loggingOut, setLoggingOut] = useState(false);
+
+    const handleLogout = async () => {
+        if (loggingOut) return;
+        setLoggingOut(true);
+        try {
+            await api.get("/users/logout");
+        } catch (error) {
+            console.error("Logout request failed:", error);
+        } finally {
+            dispatch(logout());
+            dispatch(clearOrders());
+            setLoggingOut(false);
+            navigate("/login", { state: { role: "delivery" }, replace: true });
+        }
+    };
 
     const [locationStatus, setLocationStatus] = useState("Initializing...");
     const watchIdRef = useRef(null);
@@ -89,9 +106,12 @@ export default function DeliveryNavbar({ isOnline, onToggleAvailability, activeO
                         </Switch>
                     </div>
                     <button
-                        onClick={() => { dispatch(logout()); navigate("/login", { state: { role: "delivery" } }); }}
-                        className="p-2.5 rounded-full text-slate-400 hover:text-red-500 hover:bg-red-50 transition-all active:scale-95"
+                        type="button"
+                        onClick={handleLogout}
+                        disabled={loggingOut}
+                        className="p-2.5 rounded-full text-slate-400 hover:text-red-500 hover:bg-red-50 transition-all active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
                         title="Logout"
+                        aria-label="Logout"
                     >
                         <HiOutlineLogout size={22} />
                     </button>
