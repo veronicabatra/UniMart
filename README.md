@@ -200,9 +200,9 @@ Open the local URL displayed by Vite in your browser.
 
 A visual walkthrough of UniMart is available in the project presentation. It demonstrates the customer experience, grocery shopping, order management, delivery partner portal, and real-time tracking functionality through screenshots and short screen recordings.
 
-📊 **[View UniMart Project Walkthrough](YOUR_GOOGLE_DRIVE_PPT_LINK)**
+📊 **[View UniMart Project Walkthrough]([YOUR_GOOGLE_DRIVE_PPT_LINK](https://docs.google.com/presentation/d/13RWOil75d05dcBAcmIm-ugz7VPGeswO0AjfJSRK29u0/edit?usp=sharing))**
 
-🎥 **[Watch Project Demo](YOUR_VIDEO_DEMO_LINK)**
+🎥 **[Watch Project Demo]([YOUR_VIDEO_DEMO_LINK](https://drive.google.com/file/d/1FgosxoGGtodRH61HICTtwaYmq-Uw23Pf/view?usp=sharing))**
 
 ---
 
