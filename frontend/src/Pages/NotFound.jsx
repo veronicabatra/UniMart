@@ -4,7 +4,6 @@ import { Helmet } from "react-helmet-async";
 import Navbar from "./Navbar";
 import vegetableImg from "../assets/Vegetable.png";
 import snacksImg from "../assets/snacks.png";
-import drinksImg from "../assets/drinks.png";
 import milkImg from "../assets/Milk.png";
 import bakeryImg from "../assets/bakery.png";
 

@@ -9,13 +9,11 @@ import { loginSuccess } from "../redux/authSlice";
 
 export default function SavedAddresses() {
   const [showModal, setShowModal] = useState(false);
-  const [loading, setLoading] = useState(false);
   
   const { currentUser } = useSelector((state) => state.auth);
   const dispatch = useDispatch();
 
   const handleAddAddress = async (addressData) => {
-    setLoading(true);
     try {
       const response = await api.patch("/users/update-profile", addressData);
 
@@ -26,8 +24,6 @@ export default function SavedAddresses() {
     } catch (error) {
       console.error("Failed to add address:", error);
       alert(error.response?.data?.message || "Failed to add address");
-    } finally {
-      setLoading(false);
     }
   };
 

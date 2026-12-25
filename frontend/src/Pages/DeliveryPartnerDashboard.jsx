@@ -1,6 +1,5 @@
-import React, { useEffect, useState, useRef } from "react";
-import { useDispatch, useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { useSelector } from "react-redux";
 import { Helmet } from "react-helmet-async";
 import { HiStatusOnline, HiCheckCircle, HiMap, HiLocationMarker, HiOutlineTruck } from "react-icons/hi";
 import DeliveryNavbar from "./DeliveryNavbar";
@@ -9,8 +8,6 @@ import api from "../utils/api";
 import ErrorBoundary from "../Components/ErrorBoundary";
 
 function DashboardContent() {
-  const navigate = useNavigate();
-  const dispatch = useDispatch();
   const { currentUser } = useSelector((state) => state.auth);
   const socket = useSocket();
 

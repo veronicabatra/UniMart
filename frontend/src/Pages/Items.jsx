@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import Background3D from "../Components/Background3D";
 import { FaSearch, FaChevronLeft, FaChevronRight, FaHeart, FaRegHeart } from "react-icons/fa";
-import { FiMinus, FiPlus, FiX, FiShoppingBag, FiTrash2, FiMapPin, FiCheckCircle } from "react-icons/fi";
+import { FiMinus, FiPlus, FiX, FiShoppingBag, FiTrash2 } from "react-icons/fi";
 
 import Navbar from "./Navbar";
 import AdressModal from "./AdressModal";

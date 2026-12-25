@@ -10,8 +10,7 @@ import {
   HiOutlinePhone,
   HiOutlineTruck
 } from "react-icons/hi";
-import { FcGoogle } from "react-icons/fc";
-import { Link, useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import scooterBgVideo from "../assets/Scooterbg.mp4"; 
 import api from "../utils/api"; 
 

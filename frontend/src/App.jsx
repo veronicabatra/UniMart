@@ -232,8 +232,6 @@ export default function App() {
       </Helmet>
       <Routes>
         <Route path="/" element={<Landing />} />
-        {/* <Route path="/login-selection" element={<LoginSelection />} /> */}
-        <Route path="/login" element={<Login />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Login />} />
         <Route path="/profile" element={<Profile />} />

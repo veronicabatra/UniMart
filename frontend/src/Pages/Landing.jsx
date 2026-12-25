@@ -8,7 +8,6 @@ import {
 } from "react-icons/md";
 import { IoFastFoodOutline } from "react-icons/io5";
 import { FaFacebookF, FaInstagram, FaTwitter } from "react-icons/fa";
-import deliveryVideo from "../assets/Animated_Delivery_Tracking_Video_Creation.mp4";
 import fruit from "../assets/image.png";
 import veg from "../assets/Vegetable.png";
 import snack from "../assets/snacks.png";
@@ -22,7 +21,6 @@ import { useNavigate } from "react-router-dom";
 // --- Main Component ---
 
 export default function Landing() {
-  const [loading, setLoading] = useState(true);
   const [howOpen, setHowOpen] = useState(false);
 
   // Theme logic is now inside Background3D
@@ -34,10 +32,6 @@ export default function Landing() {
   ];
 
   const [idx, setIdx] = useState(0);
-
-  useEffect(() => {
-    setTimeout(() => setLoading(false), 900);
-  }, []);
 
   const navigate = useNavigate();
 

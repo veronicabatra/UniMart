@@ -3,8 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import Navbar from "./Navbar";
 import { useDispatch, useSelector } from "react-redux";
-import { fetchUserOrders } from "../redux/orderSlice"; 
-import { p } from "framer-motion/client";
+import { fetchUserOrders } from "../redux/orderSlice";
 
 export default function Orders() {
   const navigate = useNavigate();

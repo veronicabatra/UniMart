@@ -1,7 +1,6 @@
 import React, { useRef, useMemo, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Points, PointMaterial } from "@react-three/drei";
-import * as THREE from "three";
 
 function ParticleField({ count = 2000, color }) {
     const points = useRef();

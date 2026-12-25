@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { HiOutlineUser, HiOutlineMail, HiOutlinePhone, HiOutlineLocationMarker } from "react-icons/hi";
+import { HiOutlineUser, HiOutlineMail, HiOutlinePhone } from "react-icons/hi";
 import Navbar from "./Navbar";
 import api from "../utils/api"; 
 import { useDispatch, useSelector } from "react-redux";
