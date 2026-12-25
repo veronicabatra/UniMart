@@ -1,61 +1,70 @@
 # 🛒 UniMart – Grocery Delivery & Real-Time Tracking Platform
 
-UniMart is a full-stack grocery delivery web application that connects customers with delivery partners through a seamless shopping and delivery experience. Customers can browse groceries, place orders, and track their deliveries in real time, while delivery partners can manage incoming orders and share their live location.
+UniMart is a full-stack grocery delivery application built using the MERN stack. It provides customers with an easy way to browse groceries, place orders, and track deliveries in real time. It also provides a dedicated delivery partner portal to manage delivery requests and update order statuses.
 
-The application consists of two primary portals:
-- **Customer Portal:** Browse products, manage carts, place orders, and track deliveries.
-- **Delivery Partner Portal:** Manage availability, accept or reject orders, and update delivery status.
+The project focuses on implementing practical full-stack concepts, including authentication, role-based access, REST APIs, database management, and real-time communication using Socket.IO.
 
 ---
 
 ## 1. Features & Functionality
 
-### 👤 Customer Portal
-- User registration and login with role-based authentication.
-- Browse groceries across six categories.
+### Customer Portal
+- User registration and login.
+- Browse grocery products across multiple categories.
 - Search and filter products.
-- Add products to cart and manage quantities.
-- Persistent cart and wishlist.
-- Save delivery addresses using location services.
-- Place orders and view order history.
-- Track delivery partners on a live map.
-- View delivery routes and estimated arrival time.
-- Submit ratings and reviews after successful delivery.
-- Light and dark theme support.
+- Add products to the cart and update quantities.
+- Persistent cart data using local storage.
+- Place orders by providing delivery details.
+- View order history and order status.
+- Track delivery partners in real time on an interactive map.
+- View estimated delivery time and delivery route.
+- Add ratings and reviews after order completion.
+- Switch between light and dark themes.
 
-### 🛵 Delivery Partner Portal
-- Secure delivery partner login.
-- Online/offline availability toggle.
+### Delivery Partner Portal
+- Delivery partner registration and login.
+- Switch between online and offline availability.
 - Receive delivery requests in real time.
-- Accept or reject incoming orders.
-- Start and complete deliveries.
+- Accept or reject delivery requests.
+- Update order status when starting and completing deliveries.
 - Share live GPS location with customers.
-- Navigate to customer addresses using Google Maps.
+- Navigate to the delivery destination using Google Maps.
 
-### 📍 Real-Time Tracking
-- Live delivery partner location updates.
-- Interactive map using Leaflet and OpenStreetMap.
-- Driving route visualization using OSRM.
-- Estimated delivery time calculation.
-- Real-time order status updates without page refresh.
+### Additional Features
+- Role-based access for customers, delivery partners, and administrators.
+- Real-time order updates using Socket.IO.
+- Interactive maps using Leaflet and OpenStreetMap.
+- Responsive user interface.
+- Order status timeline.
 
 ---
 
 ## 2. Technologies Used
 
-| Category | Technologies |
-|---|---|
-| Frontend | React 19, Vite 7 |
-| Styling | Tailwind CSS v4 |
-| State Management | Redux Toolkit, React Context |
-| Routing | React Router |
-| API Communication | Axios |
-| Backend | Node.js, Express.js |
-| Database | MongoDB, Mongoose |
-| Real-Time Communication | Socket.IO |
-| Authentication | JWT, bcrypt |
-| Maps | Leaflet, OpenStreetMap, OSRM, Nominatim |
-| 3D Elements | Three.js, React Three Fiber, Drei |
+### Frontend
+- React.js 19
+- Vite
+- Tailwind CSS
+- Redux Toolkit
+- React Router
+- Axios
+- Socket.IO Client
+- Leaflet
+- OpenStreetMap
+- Three.js
+- React Three Fiber
+- React Icons
+
+### Backend
+- Node.js
+- Express.js 5
+- MongoDB
+- Mongoose
+- Socket.IO
+- JSON Web Tokens (JWT)
+- bcrypt
+- Cookie Parser
+- CORS
 
 ---
 
@@ -63,115 +72,122 @@ The application consists of two primary portals:
 
 UniMart follows a client-server architecture.
 
-### Frontend
-The React application handles the user interface, navigation, authentication state, shopping cart, order management, and live tracking interface.
+**Frontend:** The React application handles the user interface, navigation, authentication state, cart management, and real-time tracking interface.
 
-### Backend
-The Express and Node.js server handles API requests, authentication, authorization, business logic, order processing, and real-time communication.
+**Backend:** The Node.js and Express.js server handles API requests, authentication, authorization, business logic, and database operations.
 
-### Database
-MongoDB stores application data through Mongoose models.
+**Database:** MongoDB stores user, order, and review information using Mongoose models.
 
-The main database models are:
+### Main Database Models
 
-- **User:** Stores user information, roles, addresses, favourites, and authentication-related data.
-- **Order:** Stores products, customer details, delivery partner assignment, payment information, order status, and timeline.
-- **Review:** Stores customer ratings and feedback for completed deliveries.
+- **User:** Stores customer and delivery partner information, credentials, roles, and availability.
+- **Order:** Stores order details, products, delivery information, assigned delivery partner, and order status.
+- **Review:** Stores customer ratings and feedback for completed orders.
 
-### Application Flow
+### Order Lifecycle
 
-1. Customer browses products and adds items to the cart.
-2. Customer places an order through the checkout process.
-3. Backend stores the order in MongoDB.
-4. Available delivery partners receive order requests.
-5. A partner accepts the order and starts the delivery.
-6. Partner location updates are shared through Socket.IO.
-7. Customer receives live location and order status updates.
-8. Partner completes the delivery, and the order status changes to delivered.
+An order follows the following status flow:
+
+`Pending → Processed → Shipped → Delivered`
+
+Orders can also be cancelled where applicable.
 
 ---
 
 ## 4. Authentication & Security
 
-- Passwords are hashed using bcrypt with 10 salt rounds.
-- JWT-based authentication using access and refresh tokens.
-- Authentication tokens are handled through HTTP-only cookies.
-- Protected routes use authentication middleware.
-- Role-based access control separates customer, delivery partner, and admin permissions.
-- Socket connections are authenticated.
-- Order-level authorization restricts tracking access to the customer and assigned delivery partner.
+The application implements authentication and role-based authorization.
+
+- Passwords are hashed using bcrypt before being stored.
+- JWT-based authentication is used for access and refresh tokens.
+- HTTP-only cookies are used for token handling.
+- Protected routes restrict access to authenticated users.
+- Role-based access control distinguishes between customers, delivery partners, and administrators.
+- Backend authorization checks help ensure users can access only the resources permitted for their roles.
 
 ---
 
 ## 5. Real-Time Communication
 
-Socket.IO is used to support communication between customers, delivery partners, and the backend.
+Socket.IO is used to support real-time communication between customers, delivery partners, and the backend.
 
-Important events include:
+The main real-time functionality includes:
 
-| Event | Purpose |
-|---|---|
-| `JOIN_ORDER` | Join an order-specific tracking room |
-| `LOCATION_UPDATE` | Send delivery partner location |
-| `DELIVERY_LOCATION_UPDATE` | Share live location with the customer |
-| `ORDER_UPDATED` | Notify clients about order status changes |
-| `DELIVERY_REQUEST` | Send a new delivery request |
-| `NEW_ORDER_ASSIGNED` | Notify about an assigned order |
+- Sending delivery requests to available delivery partners.
+- Updating customers when an order is assigned.
+- Sharing delivery partner location updates.
+- Displaying the delivery partner's movement on the customer's tracking map.
+- Updating order information without requiring a page refresh.
 
-The application also uses REST API fallback for delivery location updates.
+The application uses Socket.IO for real-time updates and REST APIs as a fallback for certain operations.
+
+### Live Delivery Tracking
+
+The tracking functionality uses:
+
+- **Leaflet:** Interactive map rendering.
+- **OpenStreetMap:** Map tiles.
+- **OSRM:** Route calculation.
+- **Browser Geolocation API:** Delivery partner location.
+- **Socket.IO:** Real-time location communication.
+
+The estimated delivery time is calculated using an assumed average speed, so the displayed ETA is indicative rather than a guaranteed arrival time.
 
 ---
 
 ## 6. Order Management
 
-The application follows the following order lifecycle:
+The order management workflow connects customers and delivery partners.
 
-`pending → processed → shipped → delivered`
-
-- **Pending:** Order has been placed.
-- **Processed:** Delivery partner has accepted the order.
-- **Shipped:** Delivery partner has started the delivery.
-- **Delivered:** Order has been successfully completed.
-
-Order status changes are recorded in the order timeline with timestamps and descriptions.
+1. Customers browse products and add them to their cart.
+2. Customers proceed to checkout and provide delivery details.
+3. The backend creates an order and stores it in MongoDB.
+4. Available delivery partners receive delivery requests.
+5. A delivery partner can accept or reject the request.
+6. The assigned partner starts the delivery and shares location updates.
+7. Customers track the delivery through the live map.
+8. The delivery partner marks the order as delivered.
+9. Customers can submit a rating and review.
 
 ---
 
 ## 7. Setup & Installation
 
+Follow these steps to run UniMart locally.
+
 ### Prerequisites
-- Node.js
+
+- Node.js and npm
 - MongoDB
-- npm
 - Git
 
-### Clone the Repository
+### Step 1: Clone the Repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone <YOUR_GITHUB_REPOSITORY_URL>
 cd UniMart
 ```
 
-### Backend Setup
+### Step 2: Backend Setup
 
 ```bash
 cd backend
 npm install
 ```
 
-Create a `.env` file in the backend directory:
+Create a `.env` file inside the backend directory and configure the required environment variables:
 
 ```env
 PORT=5000
 MONGO_URI=your_mongodb_connection_string
 
-ACCESS_TOKEN_SECRET=your_access_secret
-ACCESS_TOKEN_EXPIRY=your_access_expiry
+ACCESS_TOKEN_SECRET=your_access_token_secret
+ACCESS_TOKEN_EXPIRY=your_access_token_expiry
 
-REFRESH_TOKEN_SECRET=your_refresh_secret
-REFRESH_TOKEN_EXPIRY=your_refresh_expiry
+REFRESH_TOKEN_SECRET=your_refresh_token_secret
+REFRESH_TOKEN_EXPIRY=your_refresh_token_expiry
 
-CORS_ORIGIN=http://localhost:5173
+CORS_ORIGIN=your_frontend_origin
 ```
 
 Start the backend:
@@ -180,7 +196,7 @@ Start the backend:
 npm run dev
 ```
 
-### Frontend Setup
+### Step 3: Frontend Setup
 
 Open another terminal:
 
@@ -190,89 +206,72 @@ npm install
 npm run dev
 ```
 
-Open the local URL displayed by Vite in your browser.
+The frontend will run at the local URL provided by Vite in the terminal.
 
-*Note: Update directory names, environment variable names, and npm commands according to the actual project configuration before publishing.*
+**Note:** Update the environment variable names, folder names, and commands if they differ in your repository. Never commit your actual `.env` file or secret keys.
 
 ---
 
 ## 8. Screenshots & Project Demonstration
 
-A visual walkthrough of UniMart is available in the project presentation. It demonstrates the customer experience, grocery shopping, order management, delivery partner portal, and real-time tracking functionality through screenshots and short screen recordings.
+The project walkthrough presentation contains the application screens and feature demonstrations.
 
-📊 **[View UniMart Project Walkthrough]([https://docs.google.com/presentation/d/13RWOil75d05dcBAcmIm-ugz7VPGeswO0AjfJSRK29u0/edit?usp=sharing])**
+📊 **[View UniMart Project Walkthrough](https://docs.google.com/presentation/d/13RWOil75d05dcBAcmIm-ugz7VPGeswO0AjfJSRK29u0/edit?usp=sharing)**
 
-🎥 **[Watch Project Demo]([https://drive.google.com/file/d/1FgosxoGGtodRH61HICTtwaYmq-Uw23Pf/view?usp=sharing])**
+🎥 **[Watch Project Demo](https://drive.google.com/file/d/1FgosxoGGtodRH61HICTtwaYmq-Uw23Pf/view?usp=sharing)**
 
 ---
 
 ## 9. AI Development Experience – Code0
 
-During the development of UniMart, I used the Code0 VS Code extension as a supporting tool to explore implementation approaches and better understand certain technical concepts.
+Code0, the VS Code extension, was used as a supporting development tool to explore implementation approaches and understand different parts of the application.
 
-It was particularly useful when exploring features that involved technologies I was still learning to integrate.
+### Activities
 
-### 1. Exploring Map Integration
+**1. Exploring Map Integration**
 
-I had an idea of adding live maps and delivery tracking to the application, but initially needed a better understanding of how map functionality could be integrated into a React application.
+Used Code0 to explore how map functionality could be integrated into the application. This helped me understand the role of Leaflet, map providers, browser geolocation, and how routes could be displayed on an interactive map.
 
-Code0 helped me explore:
-- How mapping libraries such as Leaflet can be integrated with React.
-- How OpenStreetMap can be used as a map tile provider.
-- How browser geolocation can provide the delivery partner's coordinates.
-- How route information and location markers can be displayed on a map.
+**2. Understanding Real-Time Tracking**
 
-This helped me understand the different components involved in building the map-based tracking experience.
+Explored how Socket.IO could support communication between customers and delivery partners, particularly for sharing live location updates and reflecting delivery progress without refreshing the page.
 
-### 2. Understanding Real-Time Tracking
+**3. Exploring Frontend and Backend Integration**
 
-While working on live delivery tracking, I explored how location updates could be communicated between the delivery partner and the customer.
-
-Code0 helped me understand the role of Socket.IO in real-time communication, including how location events can be emitted and received.
-
-I then examined the application flow to understand how these updates connect the delivery partner's dashboard with the customer's tracking page.
-
-### 3. Exploring Frontend and Backend Integration
-
-During development, I also used Code0 to explore how frontend components communicate with backend APIs.
-
-It helped me understand API integration patterns, request-response handling, and how frontend state can be updated after backend operations.
-
-I independently reviewed the relevant components, API calls, and backend routes to understand how these pieces worked together.
+Used Code0 to understand aspects of frontend-backend integration, including API communication, request-response flow, and how backend data could be reflected in the frontend.
 
 ### Independent Verification
 
-Code0 was used as a learning and implementation-support tool, not as a replacement for understanding or testing the application.
+The suggestions and explanations were reviewed against the actual project implementation. I examined the relevant components, API routes, and application flow and tested the implemented functionality to understand how the features worked.
 
-I reviewed the suggested approaches, examined the relevant code, and tested the implemented functionality through the application's customer and delivery partner workflows.
+Code0 was used as a supporting tool; the final implementation and understanding of the project were independently reviewed.
 
 ---
 
 ## 10. Testing & Known Limitations
 
-### Testing
-The main application workflows were checked manually, including:
+The main application workflows were tested manually, including:
 
-- Customer registration and login.
-- Delivery partner authentication.
+- User registration and login.
+- Protected routes and role-based access.
 - Product browsing and cart operations.
-- Order placement and order history.
-- Delivery partner order acceptance and status updates.
+- Order placement and order status updates.
+- Delivery partner availability and order assignment.
 - Real-time location updates and map tracking.
-- Order completion and customer reviews.
+- Customer order history and reviews.
 
 ### Known Limitations
 
-- Product data is currently hardcoded on the frontend.
-- Cash on Delivery is the currently implemented payment option.
-- ETA is estimated using an assumed average speed of 15 km/h and may differ from actual delivery time.
-- GPS accuracy depends on the device and browser location permissions.
-- The admin functionality is currently limited and does not include a complete admin dashboard.
+- Product data is currently maintained on the frontend rather than through a complete product management backend.
+- Cash on Delivery is the currently implemented payment method.
+- Estimated delivery time uses an assumed average delivery speed.
+- The administrator dashboard is not fully implemented.
+- Live tracking depends on browser geolocation permissions and location availability.
 
 ---
 
 ## Conclusion
 
-UniMart demonstrates the integration of a MERN stack application with authentication, role-based access, order management, mapping services, and real-time communication.
+UniMart demonstrates the development of a full-stack grocery delivery platform using the MERN stack. The project combines authentication, role-based access, database operations, order management, and real-time delivery tracking into one application.
 
-Building this application provided practical experience in connecting frontend and backend systems, managing application state, working with MongoDB, and implementing real-time features using Socket.IO.
+Building this project provided practical experience in connecting frontend and backend systems, designing application workflows, managing data, and implementing real-time features.
