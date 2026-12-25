@@ -43,8 +43,14 @@ const markOrderDelivered = asyncHandler(async (req, res) => {
       nextOrder = await findNextOrderForDriver(deliveryPartnerId);
 
       const io = req.app.get("io");
+      const populatedOrder = await Order.findById(order._id)
+        .populate("orderBy", "name number address")
+        .populate("deliveredBy", "name number location");
 
-      io.to(orderId).emit("ORDER_UPDATED", order);
+      const emitter = populatedOrder?.orderBy?._id
+        ? io.to(orderId).to(populatedOrder.orderBy._id.toString())
+        : io.to(orderId);
+      emitter.emit("ORDER_UPDATED", populatedOrder || order);
 
       if (nextOrder) {
         // Notify Driver
@@ -127,26 +133,36 @@ const setDeliveryAvailability = asyncHandler(async (req, res) => {
 const updateLiveLocation = asyncHandler(async (req, res) => {
   const { latitude, longitude, orderId } = req.body;
 
-  if (!latitude || !longitude || !orderId) {
-    throw new ApiError(400, "latitude, longitude, orderId required");
+  const parsedLat = Number(latitude);
+  const parsedLng = Number(longitude);
+  if (!orderId || !Number.isFinite(parsedLat) || !Number.isFinite(parsedLng)) {
+    throw new ApiError(400, "Valid latitude, longitude, and orderId required");
   }
-
-
-  await User.findByIdAndUpdate(req.user._id, {
-    location: {
-      type: "Point",
-      coordinates: [longitude, latitude]
-    }
-  });
 
   const order = await Order.findById(orderId);
   if (!order) throw new ApiError(404, "Order not found");
 
+  if (!order.deliveredBy || order.deliveredBy.toString() !== req.user._id.toString()) {
+    throw new ApiError(403, "You are not assigned to this order");
+  }
+
+  await User.findByIdAndUpdate(req.user._id, {
+    location: {
+      type: "Point",
+      coordinates: [parsedLng, parsedLat]
+    }
+  });
+
   const io = req.app.get("io");
 
-  io.to(order.orderBy.toString()).emit(
+  io.to(order._id.toString()).to(order.orderBy.toString()).emit(
     "DELIVERY_LOCATION_UPDATE",
-    { latitude, longitude }
+    {
+      orderId: order._id.toString(),
+      lat: parsedLat,
+      lng: parsedLng,
+      updatedAt: new Date()
+    }
   );
 
   return res.status(200).json(

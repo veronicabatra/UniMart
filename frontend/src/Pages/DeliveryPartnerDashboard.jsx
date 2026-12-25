@@ -70,23 +70,39 @@ function DashboardContent() {
     socket.on("NEW_ORDER_ASSIGNED", handleNewAssignment);
     socket.on("DELIVERY_REQUEST", handleDeliveryRequest);
 
-    // Listen for general updates (e.g. marked delivered)
-    socket.on("ORDER_UPDATED", (updatedOrder) => {
-      if (activeOrder && activeOrder._id === updatedOrder._id) {
-        setActiveOrder(updatedOrder);
-        // If delivered, we can optionally clear it or keep it visible as delivered
-        if (updatedOrder.status === 'delivered') {
-          // Maybe show a success message
+    const handleOrderUpdate = (updatedOrder) => {
+      setActiveOrder((prev) => {
+        if (prev && String(prev._id) === String(updatedOrder._id)) {
+          return updatedOrder;
         }
-      }
-    });
+        return prev;
+      });
+    };
+
+    socket.on("ORDER_UPDATED", handleOrderUpdate);
 
     return () => {
       socket.off("NEW_DELIVERY_ASSIGNMENT", handleNewAssignment);
       socket.off("NEW_ORDER_ASSIGNED", handleNewAssignment);
       socket.off("DELIVERY_REQUEST", handleDeliveryRequest);
+      socket.off("ORDER_UPDATED", handleOrderUpdate);
     };
   }, [socket]);
+
+  useEffect(() => {
+    if (!socket || !activeOrder?._id) return;
+
+    const joinOrderRoom = () => {
+      socket.emit("JOIN_ORDER", { orderId: String(activeOrder._id) });
+    };
+
+    if (socket.connected) joinOrderRoom();
+    socket.on("connect", joinOrderRoom);
+
+    return () => {
+      socket.off("connect", joinOrderRoom);
+    };
+  }, [socket, activeOrder?._id]);
 
   // GPS Tracking Logic Removed (Handled in DeliveryNavbar)
 

@@ -81,9 +81,6 @@ const orderSchema = new Schema({
       required: true
     }
   },
-  deliveryOtp: {
-    type: String
-  },
   timeline: [
     {
       status: {

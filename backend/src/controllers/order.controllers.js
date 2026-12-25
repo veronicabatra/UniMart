@@ -80,14 +80,21 @@ const changeStatus = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Can't find order by Id provided")
     }
 
-    // Emit Real-time Update
+    const populatedOrder = await Order.findById(updateOrder._id)
+        .populate("orderBy", "name number address")
+        .populate("deliveredBy", "name number location");
+
+    // Emit Real-time Update to both order room and customer personal room
     const io = req.app.get("io");
-    io.to(orderId).emit("ORDER_UPDATED", updateOrder);
+    const emitter = populatedOrder.orderBy?._id
+        ? io.to(orderId).to(populatedOrder.orderBy._id.toString())
+        : io.to(orderId);
+    emitter.emit("ORDER_UPDATED", populatedOrder);
 
     return res
         .status(200)
         .json(
-            new ApiResponse(200, updateOrder, "Order status successfully updated")
+            new ApiResponse(200, populatedOrder, "Order status successfully updated")
         )
 })
 
@@ -108,7 +115,9 @@ const showAllOrders = asyncHandler(async (req, res) => {
 const showOrderByUser = asyncHandler(async (req, res) => {
     const userId = req.user._id;
 
-    const userOrders = await Order.find({ orderBy: userId }).sort({ createdAt: -1 });
+    const userOrders = await Order.find({ orderBy: userId })
+        .populate("deliveredBy", "name number location")
+        .sort({ createdAt: -1 });
     console.log(`FETCH_ORDERS: Found ${userOrders.length} orders for user ${userId}`);
     if (userOrders.length > 0) {
         console.log("FETCH_ORDERS: Sample order rating status:", {
@@ -175,19 +184,21 @@ const acceptOrder = asyncHandler(async (req, res) => {
     });
     await order.save();
 
-    // Notify the customer that driver is assigned
+    const populatedOrder = await Order.findById(order._id)
+        .populate("orderBy", "name number address")
+        .populate("deliveredBy", "name number location");
+
+    // Notify the customer (personal room + order room) that driver is assigned
     const io = req.app.get("io");
-    if (order.orderBy) {
-        io.to(order.orderBy.toString()).emit("ORDER_UPDATED", {
-            ...order.toObject(),
-            status: "processed"
-        });
+    const customerId = populatedOrder.orderBy?._id || order.orderBy;
+    if (customerId) {
+        io.to(customerId.toString()).to(order._id.toString()).emit("ORDER_UPDATED", populatedOrder);
     }
 
     return res
         .status(200)
         .json(
-            new ApiResponse(200, order, "Order accepted successfully")
+            new ApiResponse(200, populatedOrder, "Order accepted successfully")
         );
 });
 

@@ -49,29 +49,34 @@ export const initSocket = (server) => {
           throw new Error("Only delivery partner can send location");
         }
 
-        if (!lat || !lng) {
-          throw new Error("Location coordinates required");
+        const parsedLat = Number(lat);
+        const parsedLng = Number(lng);
+        if (!orderId || !Number.isFinite(parsedLat) || !Number.isFinite(parsedLng)) {
+          throw new Error("Valid orderId and location coordinates required");
         }
 
         // Validate order access
-        await validateOrderAccess(orderId, socket.user);
+        const order = await validateOrderAccess(orderId, socket.user);
 
         // Save location to DB
         await User.findByIdAndUpdate(socket.user._id, {
           location: {
             type: "Point",
-            coordinates: [lng, lat]
+            coordinates: [parsedLng, parsedLat]
           }
         });
 
-        // Broadcast to order room
-        console.log(`📡 Broadcasting DELIVERY_LOCATION_UPDATE to room ${orderId}:`, { lat, lng });
-        io.to(orderId).emit("DELIVERY_LOCATION_UPDATE", {
-          orderId,
-          lat,
-          lng,
+        const payload = {
+          orderId: order._id.toString(),
+          lat: parsedLat,
+          lng: parsedLng,
           updatedAt: new Date()
-        });
+        };
+
+        // Broadcast to both the order room and the customer's personal room
+        // (Socket.IO deduplicates clients present in both rooms)
+        console.log(`📡 Broadcasting DELIVERY_LOCATION_UPDATE for order ${orderId}:`, { lat: parsedLat, lng: parsedLng });
+        io.to(order._id.toString()).to(order.orderBy.toString()).emit("DELIVERY_LOCATION_UPDATE", payload);
       } catch (error) {
         socket.emit("LOCATION_ERROR", {
           message: error.message

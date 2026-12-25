@@ -43,15 +43,29 @@ const createScooterIcon = () => {
   });
 };
 
+const extractDriverCoords = (order) => {
+  const coords = order?.deliveredBy?.location?.coordinates;
+  if (Array.isArray(coords) && coords.length === 2) {
+    const [lng, lat] = coords;
+    if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
+      return [lat, lng];
+    }
+  }
+  return null;
+};
+
 export default function Tracking() {
   const mapRef = useRef(null);
   const mapInstance = useRef(null);
   const scooterMarkerRef = useRef(null);
+  const routePolylineRef = useRef(null);
+  const destMarkerRef = useRef(null);
 
   const socket = useSocket();
   const [orders, setOrders] = useState([]);
   const [activeOrder, setActiveOrder] = useState(null);
   const [driverLocation, setDriverLocation] = useState(null);
+  const [eta, setEta] = useState(null);
   const [loading, setLoading] = useState(true);
 
   // Review State
@@ -84,12 +98,17 @@ export default function Tracking() {
       userOrders.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
       setOrders(userOrders);
 
-      if (!activeOrder) {
-        const firstActive = userOrders.find(o =>
-          ['processed', 'shipped', 'pending'].includes(o.status)
-        );
-        if (firstActive) setActiveOrder(firstActive);
-      }
+      const firstActive = userOrders.find(o =>
+        ['processed', 'shipped', 'pending'].includes(o.status)
+      );
+
+      setActiveOrder((prev) => {
+        if (prev) {
+          const refreshed = userOrders.find(o => String(o._id) === String(prev._id));
+          if (refreshed) return refreshed;
+        }
+        return firstActive || userOrders[0] || null;
+      });
     } catch (error) {
       console.error("Failed to fetch orders:", error);
     } finally {
@@ -121,84 +140,141 @@ export default function Tracking() {
     }
   };
 
+  const isTrackableOrder = Boolean(
+    activeOrder && ["shipped", "processed"].includes(activeOrder.status)
+  );
+
+  // Sync driver's last-known coordinates from DB when selecting or refreshing an order
+  useEffect(() => {
+    setEta(null);
+    if (!isTrackableOrder) {
+      setDriverLocation(null);
+      return;
+    }
+    setDriverLocation(extractDriverCoords(activeOrder));
+  }, [activeOrder?._id, activeOrder?.status]);
+
   useEffect(() => {
     if (!socket) return;
 
     const handleOrderUpdate = (updatedOrder) => {
       console.log("🔔 Order Update Details:", updatedOrder);
 
-      // Update the order in the list
-      setOrders(prevOrders => prevOrders.map(o =>
-        o._id === updatedOrder._id ? updatedOrder : o
-      ));
+      const mergeOrder = (existing) => {
+        const merged = { ...existing, ...updatedOrder };
+        if (
+          existing?.deliveredBy &&
+          typeof existing.deliveredBy === "object" &&
+          typeof updatedOrder.deliveredBy === "string"
+        ) {
+          merged.deliveredBy = existing.deliveredBy;
+        }
+        return merged;
+      };
 
-      // Update active order if it matches
-      if (activeOrder && activeOrder._id === updatedOrder._id) {
-        setActiveOrder(updatedOrder);
+      setOrders((prevOrders) =>
+        prevOrders.map((o) =>
+          String(o._id) === String(updatedOrder._id) ? mergeOrder(o) : o
+        )
+      );
 
-        if (updatedOrder.status === 'delivered') {
-          setDriverLocation(null);
-          // Optional: You could show a toast/alert here, but the UI updates automatically
+      setActiveOrder((prev) => {
+        if (!prev || String(prev._id) !== String(updatedOrder._id)) return prev;
+        return mergeOrder(prev);
+      });
+
+      if (updatedOrder.status === "delivered") {
+        setDriverLocation(null);
+        setEta(null);
+      } else {
+        const coords = extractDriverCoords(updatedOrder);
+        if (coords && String(updatedOrder._id) === String(activeOrder?._id)) {
+          setDriverLocation((prev) => prev || coords);
         }
       }
     };
 
-    socket.on("ORDER_UPDATED", handleOrderUpdate);
-
-    // JOIN ORDER ROOM FOR LIVE TRACKING
-    if (activeOrder && ["shipped", "processed", "delivered"].includes(activeOrder.status)) {
-      console.log("Joining Order Room:", activeOrder._id);
-      socket.emit("JOIN_ORDER", { orderId: activeOrder._id });
-    }
-
-    const handleLocationUpdate = (data) => {
-      console.log("📍 Location Update:", data);
-      if (data.orderId === activeOrder?._id) {
-        setDriverLocation([data.lat, data.lng]);
+    const joinOrderRoom = () => {
+      if (activeOrder && ["shipped", "processed", "delivered"].includes(activeOrder.status)) {
+        socket.emit("JOIN_ORDER", { orderId: String(activeOrder._id) });
       }
     };
 
+    const handleLocationUpdate = (data) => {
+      const lat = Number(data?.lat ?? data?.latitude);
+      const lng = Number(data?.lng ?? data?.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      if (activeOrder && String(data.orderId) === String(activeOrder._id)) {
+        setDriverLocation([lat, lng]);
+      }
+    };
+
+    const handleJoinError = (err) => console.error("Join Error:", err);
+
+    socket.on("ORDER_UPDATED", handleOrderUpdate);
     socket.on("DELIVERY_LOCATION_UPDATE", handleLocationUpdate);
-    socket.on("JOIN_ORDER_ERROR", (err) => console.error("Join Error:", err));
+    socket.on("JOIN_ORDER_ERROR", handleJoinError);
+    socket.on("connect", joinOrderRoom);
+
+    if (socket.connected) {
+      joinOrderRoom();
+    }
 
     return () => {
       socket.off("ORDER_UPDATED", handleOrderUpdate);
       socket.off("DELIVERY_LOCATION_UPDATE", handleLocationUpdate);
-      socket.off("JOIN_ORDER_ERROR");
+      socket.off("JOIN_ORDER_ERROR", handleJoinError);
+      socket.off("connect", joinOrderRoom);
     };
   }, [socket, activeOrder?._id, activeOrder?.status]);
 
   useEffect(() => {
-    if (!mapRef.current || !activeOrder) return;
+    if (!mapRef.current || !isTrackableOrder || !activeOrder) return;
 
     if (!mapInstance.current) {
-      const map = L.map(mapRef.current, { zoomControl: false });
+      const map = L.map(mapRef.current, { zoomControl: true });
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: "&copy; OpenStreetMap",
       }).addTo(map);
       mapInstance.current = map;
     }
 
-    const defaultCenter = [28.6139, 77.2090];
-    mapInstance.current.setView(defaultCenter, 13);
+    const destLat = Number(activeOrder.address?.lat ?? activeOrder.shippingAddress?.lat);
+    const destLng = Number(activeOrder.address?.lng ?? activeOrder.shippingAddress?.lng);
+    const hasDest =
+      Number.isFinite(destLat) &&
+      Number.isFinite(destLng) &&
+      (Math.abs(destLat) > 0.001 || Math.abs(destLng) > 0.001);
+
+    if (hasDest) {
+      if (!destMarkerRef.current) {
+        destMarkerRef.current = L.marker([destLat, destLng])
+          .addTo(mapInstance.current)
+          .bindPopup("Delivery Destination");
+      }
+      mapInstance.current.setView([destLat, destLng], 14);
+    } else {
+      mapInstance.current.setView([28.6139, 77.2090], 13);
+    }
+
+    const sizeTimer = setTimeout(() => {
+      mapInstance.current?.invalidateSize();
+    }, 100);
 
     return () => {
+      clearTimeout(sizeTimer);
       if (mapInstance.current) {
         mapInstance.current.remove();
         mapInstance.current = null;
         scooterMarkerRef.current = null;
+        destMarkerRef.current = null;
+        routePolylineRef.current = null;
       }
     };
-  }, [activeOrder?._id]);
-
-  const routePolylineRef = useRef(null);
-  const destMarkerRef = useRef(null);
-  const [eta, setEta] = useState(null);
-
-  // ... (existing code)
+  }, [activeOrder?._id, isTrackableOrder]);
 
   useEffect(() => {
-    if (!mapInstance.current || !driverLocation || !activeOrder) return;
+    if (!mapInstance.current || !driverLocation || !isTrackableOrder || !activeOrder) return;
 
     const [driverLat, driverLng] = driverLocation;
 
@@ -213,19 +289,27 @@ export default function Tracking() {
     }
 
     // 2. Get Destination Coordinates
-    const destLat = activeOrder.address?.lat || activeOrder.shippingAddress?.lat;
-    const destLng = activeOrder.address?.lng || activeOrder.shippingAddress?.lng;
+    const destLat = Number(activeOrder.address?.lat ?? activeOrder.shippingAddress?.lat);
+    const destLng = Number(activeOrder.address?.lng ?? activeOrder.shippingAddress?.lng);
+    const hasDest =
+      Number.isFinite(destLat) &&
+      Number.isFinite(destLng) &&
+      (Math.abs(destLat) > 0.001 || Math.abs(destLng) > 0.001);
 
-    if (destLat && destLng) {
-      // 3. Update/Create Destination Marker
+    if (hasDest) {
+      // 3. Ensure Destination Marker exists on the current map
       if (!destMarkerRef.current) {
         destMarkerRef.current = L.marker([destLat, destLng])
           .addTo(mapInstance.current)
-          .bindPopup("Destination")
-          .openPopup();
+          .bindPopup("Delivery Destination");
       }
 
-      // 4. Fetch Route from OSRM
+      // 4. Fit bounds right away so both markers are visible immediately
+      const bounds = L.latLngBounds([driverLat, driverLng], [destLat, destLng]);
+      mapInstance.current.fitBounds(bounds, { padding: [50, 50], maxZoom: 16 });
+
+      // 5. Fetch Route from OSRM
+      let cancelled = false;
       const fetchRoute = async () => {
         try {
           const response = await fetch(
@@ -233,29 +317,24 @@ export default function Tracking() {
           );
           const data = await response.json();
 
-          if (data.routes && data.routes.length > 0) {
+          if (!cancelled && mapInstance.current && data.routes && data.routes.length > 0) {
             const route = data.routes[0];
-            const coordinates = route.geometry.coordinates.map(coord => [coord[1], coord[0]]); // Flip [lng, lat] to [lat, lng]
+            const coordinates = route.geometry.coordinates.map(coord => [coord[1], coord[0]]);
 
-            // Draw Polyline
             if (routePolylineRef.current) {
               routePolylineRef.current.setLatLngs(coordinates);
             } else {
               routePolylineRef.current = L.polyline(coordinates, {
-                color: 'black',
+                color: '#16A34A',
                 weight: 5,
-                opacity: 0.8,
+                opacity: 0.85,
                 lineJoin: 'round'
               }).addTo(mapInstance.current);
             }
 
             // Calculate ETA (Speed: 15 km/h = 250 meters/min)
-            const durationMins = Math.round(route.distance / 250);
+            const durationMins = Math.max(1, Math.round(route.distance / 250));
             setEta(durationMins);
-
-            // Fit bounds to show whole route
-            const bounds = L.latLngBounds([driverLat, driverLng], [destLat, destLng]);
-            mapInstance.current.fitBounds(bounds, { padding: [50, 50] });
           }
         } catch (error) {
           console.error("Error fetching route:", error);
@@ -263,12 +342,13 @@ export default function Tracking() {
       };
 
       fetchRoute();
+      return () => {
+        cancelled = true;
+      };
     } else {
-      // Fallback if no dest coords: just center on driver
-      mapInstance.current.panTo([driverLat, driverLng], { animate: true });
+      mapInstance.current.setView([driverLat, driverLng], 15, { animate: true });
     }
-
-  }, [driverLocation, activeOrder]);
+  }, [driverLocation, activeOrder?._id, isTrackableOrder]);
 
 
   const getStatusColor = (status) => {
@@ -378,11 +458,6 @@ export default function Tracking() {
                             🏁 Arriving in <span className="text-[#16A34A] text-lg">{eta} min</span>
                           </p>
                         )}
-                        {/* OTP DISPLAY */}
-                        <div className="mt-2 bg-yellow-100 text-yellow-800 px-3 py-1 rounded-md text-xs font-bold border border-yellow-200">
-                          🔐 OTP: <span className="text-lg tracking-widest">{activeOrder.deliveryOtp || "Loading..."}</span>
-                          <p className="text-[10px] font-normal text-yellow-700">Share this code with delivery partner only upon arrival.</p>
-                        </div>
                       </div>
                     </div>
                   </div>

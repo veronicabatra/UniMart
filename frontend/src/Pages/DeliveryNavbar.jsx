@@ -43,40 +43,113 @@ export default function DeliveryNavbar({ isOnline, onToggleAvailability, activeO
     }, [socket]);
 
     useEffect(() => {
-        if (isOnline && activeOrder && socket) {
-            setLocationStatus("📍 Broadcasting GPS...");
-            const success = (pos) => {
-                const { latitude, longitude } = pos.coords;
-                const now = Date.now();
+        const shouldTrack =
+            activeOrder &&
+            ["processed", "shipped"].includes(activeOrder.status) &&
+            socket;
 
-                console.log("📍 GPS Fetch:", latitude, longitude, "Order:", activeOrder._id);
-
-                if (now - lastUpdateRef.current < 5000) return;
-                lastUpdateRef.current = now;
-
-                console.log("📡 Emitting LOCATION_UPDATE...");
-                socket.emit("LOCATION_UPDATE", {
-                    orderId: activeOrder._id,
-                    lat: latitude,
-                    lng: longitude
-                });
-            };
-
-            const error = () => setLocationStatus("⚠️ GPS Error");
-
-            watchIdRef.current = navigator.geolocation.watchPosition(success, error, {
-                enableHighAccuracy: true,
-                timeout: 10000,
-                maximumAge: 0
-            });
-        } else {
+        if (!shouldTrack) {
             setLocationStatus(isOnline ? "Waiting for Order..." : "Offline");
-            if (watchIdRef.current) navigator.geolocation.clearWatch(watchIdRef.current);
+            if (watchIdRef.current !== null) {
+                navigator.geolocation.clearWatch(watchIdRef.current);
+                watchIdRef.current = null;
+            }
+            return;
         }
-        return () => {
-            if (watchIdRef.current) navigator.geolocation.clearWatch(watchIdRef.current);
+
+        if (!navigator.geolocation) {
+            setLocationStatus("⚠️ GPS Not Supported");
+            return;
+        }
+
+        let cancelled = false;
+        lastUpdateRef.current = 0;
+        setLocationStatus("📍 Broadcasting GPS...");
+
+        const emitPosition = (pos, force = false) => {
+            if (cancelled) return;
+            const { latitude, longitude } = pos.coords;
+            const now = Date.now();
+
+            if (!force && now - lastUpdateRef.current < 4000) return;
+            lastUpdateRef.current = now;
+
+            socket.emit("LOCATION_UPDATE", {
+                orderId: String(activeOrder._id),
+                lat: latitude,
+                lng: longitude
+            });
+            setLocationStatus("📍 Broadcasting GPS...");
         };
-    }, [isOnline, activeOrder, socket]);
+
+        const startWatching = (highAccuracy) => {
+            if (watchIdRef.current !== null) {
+                navigator.geolocation.clearWatch(watchIdRef.current);
+            }
+
+            watchIdRef.current = navigator.geolocation.watchPosition(
+                (pos) => emitPosition(pos),
+                (err) => {
+                    if (cancelled) return;
+                    console.warn("Geolocation error:", err.message);
+                    if (highAccuracy) {
+                        // Fallback for laptops/desktops or indoors where high-accuracy GPS times out
+                        startWatching(false);
+                    } else {
+                        setLocationStatus("⚠️ GPS Error");
+                    }
+                },
+                {
+                    enableHighAccuracy: highAccuracy,
+                    timeout: highAccuracy ? 10000 : 15000,
+                    maximumAge: highAccuracy ? 0 : 15000
+                }
+            );
+        };
+
+        // Send an immediate initial fix so the customer sees the marker right away
+        navigator.geolocation.getCurrentPosition(
+            (pos) => emitPosition(pos, true),
+            () => {
+                // Fallback low-accuracy initial fix
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => emitPosition(pos, true),
+                    () => {},
+                    { enableHighAccuracy: false, timeout: 15000, maximumAge: 15000 }
+                );
+            },
+            { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+        );
+
+        startWatching(true);
+
+        const handleConnect = () => {
+            socket.emit("JOIN_ORDER", { orderId: String(activeOrder._id) });
+            navigator.geolocation.getCurrentPosition(
+                (pos) => emitPosition(pos, true),
+                () => {},
+                { enableHighAccuracy: false, timeout: 15000, maximumAge: 15000 }
+            );
+        };
+
+        const handleLocationError = (err) => {
+            console.error("LOCATION_ERROR:", err);
+            if (!cancelled) setLocationStatus("⚠️ Tracking Sync Error");
+        };
+
+        socket.on("connect", handleConnect);
+        socket.on("LOCATION_ERROR", handleLocationError);
+
+        return () => {
+            cancelled = true;
+            socket.off("connect", handleConnect);
+            socket.off("LOCATION_ERROR", handleLocationError);
+            if (watchIdRef.current !== null) {
+                navigator.geolocation.clearWatch(watchIdRef.current);
+                watchIdRef.current = null;
+            }
+        };
+    }, [isOnline, activeOrder?._id, activeOrder?.status, socket]);
 
     return (
         <div className="fixed top-0 inset-x-0 z-40 bg-white/80 backdrop-blur-md border-b border-gray-200/50 shadow-sm transition-all duration-300">
